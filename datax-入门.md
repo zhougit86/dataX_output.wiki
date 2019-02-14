@@ -144,7 +144,10 @@ STORED AS TEXTFILE;
 + 不支持的类型转换，比如：Bytes转换为Date。
 + 写入目标端失败，比如：写mysql整型长度超长。
 
-看两张图：图1：运行顺序； 图2：依赖顺序
+看两张图：图1：
+![](https://github.com/zhougit86/dataX_output/blob/master/plugin_dev_guide_1.png)
+； 图2：
+![](https://github.com/zhougit86/dataX_output/blob/master/plugin_dev_guide_2.png)
 
 重编plugin，在项目总目录下运行下列的命令（可以根据需要注释掉不需要的module）
 ```shell
