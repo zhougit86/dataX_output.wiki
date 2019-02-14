@@ -123,8 +123,30 @@ STORED AS TEXTFILE;
 }
 ```
 
+一个简单的抽取job设置完成，当中hive表的建立现在DATAX是完成不了的
 
+## dataX相关概念
 
++ Job: Job是DataX用以描述从一个源头到一个目的端的同步作业，是DataX数据同步的最小业务单元。比如：从一张mysql的表同步到odps的一个表的特定分区。
++ Task: Task是为最大化而把Job拆分得到的最小执行单元。比如：读一张有1024个分表的mysql分库分表的Job，拆分成1024个读Task，用若干个并发执行。
++ TaskGroup: 描述的是一组Task集合。在同一个TaskGroupContainer执行下的Task集合称之为TaskGroup
++ JobContainer: Job执行器，负责Job全局拆分、调度、前置语句和后置语句等工作的工作单元。类似Yarn中的JobTracker
++ TaskGroupContainer: TaskGroup执行器，负责执行一组Task的工作单元，类似Yarn中的TaskTracker。
 
+运行模式：
++ Standalone: 单进程运行，没有外部依赖。（默认的模式）
++ Local: 单进程运行，统计信息、错误信息汇报到集中存储。
++ Distrubuted: 分布式多进程运行，依赖DataX Service服务。
 
+主要有三类产生脏数据的原因：
 
++ Reader读到不支持的类型、不合法的值。
++ 不支持的类型转换，比如：Bytes转换为Date。
++ 写入目标端失败，比如：写mysql整型长度超长。
+
+看两张图：图1：运行顺序； 图2：依赖顺序
+
+重编plugin，在项目总目录下运行下列的命令（可以根据需要注释掉不需要的module）
+```shell
+mvn clean package -DskipTests assembly:assembly
+```
