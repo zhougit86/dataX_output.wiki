@@ -31,7 +31,7 @@ https://blog.csdn.net/jeffrey11223/article/details/79100761
 
 ### 使用按照多列顺序的查询
 
-```sql
+```mysql
 EXPLAIN SELECT
 	create_time 
 FROM
@@ -47,7 +47,7 @@ WHERE
 
 应该是最好的一种情况。
 
-```sql
+```mysql
 EXPLAIN SELECT
 	create_time , update_time
 FROM
@@ -60,3 +60,31 @@ WHERE
 当在select的字段当中添加了不在索引中的update_time的时候，其他列相同的情况下，在extra当中变为了
 
 using where，没有using index。 没有索引覆盖，但type仍然是ref，差于第一种，但也是比较好的情况。
+
+### 多列索引顺序乱序
+
+```mysql
+EXPLAIN SELECT
+	create_time
+FROM
+	execution_record 
+WHERE
+	DATE_FORMAT( create_time, '%Y-%m-%d %T' ) < DATE_FORMAT( "2019-02-25 00:00:00.0", '%Y-%m-%d %T' ) 
+```
+
+在这种情况下，由于create_time在创建索引的时候是在job_id之后，所以会发生索引扫描
+
+因此在其他结果没发生变化的同时，type一列会变为index。
+
+此外值得一提的是在select语句当中where条件的顺序不会影响索引的使用，Mysql会自动识别？
+
+```mysql
+EXPLAIN SELECT
+	create_time
+FROM
+	execution_record 
+WHERE
+	DATE_FORMAT( update_time, '%Y-%m-%d %T' ) < DATE_FORMAT( "2019-02-25 00:00:00.0", '%Y-%m-%d %T' ) 
+```
+
+使用没有加索引的字段进行检索，type为all，应该是最糟糕的情况
