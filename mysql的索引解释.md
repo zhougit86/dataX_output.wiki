@@ -19,7 +19,7 @@ https://blog.csdn.net/jeffrey11223/article/details/79100761
 ## 使用不同的字段组合产生的效果
 
 ```sql
-	CREATE TABLE `execution_record` (
+CREATE TABLE `execution_record` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `job_id` bigint(20) NOT NULL COMMENT '触发当前exec的job_id',
   `create_time` datetime NOT NULL,
@@ -78,6 +78,8 @@ WHERE
 
 此外值得一提的是在select语句当中where条件的顺序不会影响索引的使用，Mysql会自动识别？
 
+### 无法查询到索引的场景
+
 ```mysql
 EXPLAIN SELECT
 	create_time
@@ -88,3 +90,81 @@ WHERE
 ```
 
 使用没有加索引的字段进行检索，type为all，应该是最糟糕的情况
+
+## ken_len的字段
+
+就是实际使用到的索引的列的长度，参考文章
+
+https://www.cnblogs.com/shamo89/p/8335386.html
+
+一般索引建议为not null，否则这个key_len会加1。
+
+并且如果是varchar的话也会+2
+
+```mysql
+EXPLAIN SELECT
+	job_id 
+FROM
+	execution_record 
+WHERE
+	 job_id = 31
+```
+
+这时使用的type为ref,key_len是8（long是8个字节）
+
+```mysql
+EXPLAIN SELECT
+	job_id 
+FROM
+	execution_record 
+WHERE
+	job_id = 31
+	AND create_time < "2019-02-25 00:00:00.0"
+```
+
+此时则type变为Range，key_len是16  
+
+```mysql
+EXPLAIN SELECT
+	id,
+	job_id,
+	create_time 
+FROM
+	execution_record 
+WHERE
+	job_id = 1 
+	AND create_time > ( SELECT create_time FROM execution_record WHERE create_time < '2019-02-13 00:00:00.0' AND job_id = 2 ORDER BY create_time DESC LIMIT 1 ) 
+	AND create_time < '2019-02-13 00:00:00.0'
+```
+
+此时主查询（外部的那个查询）由于在create_time上有两个条件，所以key_len为8，而如果去掉后一个create_time的条件，key_len会重新变为16
+
+很自然的，会想看一下使用between的时候能否使两个索引都生效
+
+```mysql
+EXPLAIN SELECT
+	id,
+	job_id,
+	create_time 
+FROM
+	execution_record 
+WHERE
+	job_id = 1 
+	AND create_time BETWEEN ( SELECT create_time FROM execution_record WHERE create_time < '2019-02-13 00:00:00.0' AND job_id = 2 ORDER BY create_time DESC LIMIT 1 ) 
+	AND  '2019-02-13 00:00:00.0'
+```
+
+当语句改为Between的时候，显然两列的索引都用到了，但是使用between有一个问题是
+
+但是当没有子查询的时候，使用两个and也是可以的，这点要研究一下
+
+## max是不是会用到索引
+
+查找表中的最大值有两种方法
+
++ order by XX desc limit 1
++ max(XX)
+
+比较后发现当查询列上有索引的时候，Extra一栏会显示 Select tables optimized away
+
+感觉上应该说是优于order by的方法
