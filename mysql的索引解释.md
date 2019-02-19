@@ -168,3 +168,24 @@ WHERE
 比较后发现当查询列上有索引的时候，Extra一栏会显示 Select tables optimized away
 
 感觉上应该说是优于order by的方法
+
+## 索引的顺序问题
+
+```mysql
+EXPLAIN SELECT
+	* 
+FROM
+	job_record 
+WHERE
+	plan_start_time < '2019-02-13 00:00:00' 
+	AND job_id = 1 
+ORDER BY
+	plan_start_time DESC 
+	LIMIT 1
+```
+
+针对以上SQL语句，建立一个有两列的索引，当plan_start_time在前的时候，只能用到一个索引
+
+但是当job_id在前的时候可以用到两个列
+
+根据这个是否可以推断出在查询的时候先用到了等号再用了<号
